@@ -35,7 +35,7 @@ export const VIEW = { minW: 360, minH: 270, maxW: 900 };
 
 export const PLAYER = {
   speed: 150,
-  hearts: 5,
+  hearts: 3,
   invuln: 1.5, // 맞은 뒤 무적 시간
   margin: 18, // 화면 가장자리까지 갈 수 있는 거리
   halfW: 8,
