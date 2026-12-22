@@ -82,7 +82,7 @@ function showPanel() {
     panelHint.textContent = '';
   } else if (s === 'over') {
     panelTitle.textContent = '게임 오버';
-    panelLead.textContent = `누르면 ${game.round}라운드부터 다시`;
+    panelLead.textContent = '누르면 1라운드부터 다시';
     panelHint.textContent = '';
   } else {
     panelTitle.textContent = '산책 끝';

@@ -61,7 +61,6 @@ export function createGame(seed) {
     player: newPlayer(200),
     attack: { type: 'slash', level: 1, timer: 0 },
     bones: [], // 던졌거나 손에 든 뼈다귀
-    checkpoint: { type: 'slash', level: 1 },
     enemies: [],
     boss: null,
     shots: [],
@@ -84,8 +83,8 @@ export function createGame(seed) {
 
   g.resize = (w, h) => resize(g, w, h);
   g.begin = (round, attack) => begin(g, round, attack);
-  // 다시 시작할 때는 라운드를 시작할 때의 공격과 쓰러질 때의 공격 중 단계가 높은 쪽을 쓴다.
-  g.retry = () => begin(g, g.round, g.attack.level >= g.checkpoint.level ? { ...g.attack } : g.checkpoint);
+  // 게임 오버 뒤에는 1라운드부터, 처음 공격(타격 1단계)으로 다시 시작한다.
+  g.retry = () => begin(g, 1);
   g.setAttack = (type, level) => setAttack(g, type, level);
   g.step = (dt, input) => step(g, dt, input);
   // 대기 화면에서 시작할 라운드의 풍경을 보여 준다.
@@ -168,7 +167,6 @@ function startRound(g, r, first) {
   g.phase = 'wave';
   g.phaseT = 0;
   g.spawn = { left: g.cfg.count, total: g.cfg.count, killed: 0, timer: 1.3 };
-  g.checkpoint = { type: g.attack.type, level: g.attack.level };
   g.banner = { text: `라운드 ${r}`, sub, t: 0, life: 2.2 };
   g.events.push({ type: 'round', value: r });
 }
