@@ -42,14 +42,14 @@ function drawWorld(ctx, g, calm) {
   // 상자
   for (const b of g.boxes) {
     const left = b.life - b.t;
-    if (left < 2.5 && !calm && Math.floor(b.t * 9) % 2 === 0) continue;
+    if (left < 1.5 && !calm && Math.floor(b.t * 9) % 2 === 0) continue;
     const y = F - b.y - 2 + (b.t > 0.45 ? Math.sin(b.t * 3.2) * 1.6 : 0);
     ctx.fillStyle = 'rgba(255,244,190,0.14)';
     ctx.beginPath();
     ctx.arc(b.x, y, 15, 0, TAU);
     ctx.fill();
     shadow(ctx, b.x, F, 9, b.y);
-    ctx.globalAlpha = calm && left < 2.5 ? 0.55 : 1;
+    ctx.globalAlpha = calm && left < 1.5 ? 0.55 : 1;
     drawBox(ctx, b.type, b.x, y, 17, b.t, true);
     ctx.globalAlpha = 1;
   }

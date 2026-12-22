@@ -1053,7 +1053,7 @@ function bossDown(g) {
   g.phase = 'won';
   g.phaseT = 0;
   // 보스를 이기면 상자 하나가 나오고 체력이 한 칸 돌아온다.
-  dropBox(g, b.x, b.r, ATTACK_TYPES[Math.floor(g.rng() * ATTACK_TYPES.length)], 30);
+  dropBox(g, b.x, b.r, ATTACK_TYPES[Math.floor(g.rng() * ATTACK_TYPES.length)]);
   if (p.hp < PLAYER.hearts) {
     p.hp += 1;
     floatText(g, p.x, 58, '체력 +1', '#ff9db0');
