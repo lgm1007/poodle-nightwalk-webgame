@@ -422,7 +422,7 @@ function updateSlashes(g, dt) {
 }
 
 /*
- * 뼈다귀: 부메랑처럼 던진다. 적이나 보스에게 맞으면 튕겨서, 맞지 않으면 끝까지 날아간 뒤 푸들에게 돌아온다.
+ * 뼈다귀: 부메랑처럼 던진다. 적이나 보스에게 맞으면 튕겨서, 맞지 않으면 화면 끝까지 날아간 뒤 푸들에게 돌아온다.
  * 푸들이 받으면 wait 초 뒤에 바라보는 쪽으로 다시 던진다. 10단계에서는 두 개를 0.5초 간격으로 던진다.
  * 돌아오는 길에 닿은 일반 적도 무찌른다. 보스는 한 번 던질 때 한 번만 맞는다.
  */
@@ -466,7 +466,7 @@ function updateBones(g, dt, st) {
         }
       }
       if (hit) twinkles(g, b.x, b.y, 4, '#fff6e0', 70);
-      if (hit || b.dist >= st.range || b.x < 6 || b.x > g.w - 6) b.state = 'back';
+      if (hit || b.x < 6 || b.x > g.w - 6) b.state = 'back';
     } else {
       const dx = p.x - b.x;
       const d = st.speed * 1.15 * dt;

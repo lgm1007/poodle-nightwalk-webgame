@@ -55,7 +55,7 @@ export const ATTACK_NAMES = { slash: '타격', fire: '불', bone: '뼈다귀' };
  * 공격 수치. level 은 1~10.
  *  타격: 1초마다. 단계마다 초승달이 커진다(반지름 20 → 60.5칸).
  *  불:   2초마다. 끝의 0.75초 동안 시전한다. 단계마다 파이어볼과 폭발 범위가 커진다(폭발 44 → 98칸).
- *  뼈다귀: 부메랑처럼 던진다. 적에게 맞거나 120칸을 날아가면 푸들에게 돌아오고, 받은 뒤 0.5초 후에 다시 던진다.
+ *  뼈다귀: 부메랑처럼 던진다. 적에게 맞거나 화면 끝에 닿으면 푸들에게 돌아오고, 받은 뒤 0.5초 후에 다시 던진다.
  *          단계마다 날아가는 속도가 빨라진다(초당 290 → 434칸). 돌아오는 길에 닿은 적도 무찌른다.
  *  10단계가 되면 타격과 불은 양쪽으로 나가고, 뼈다귀는 0.5초 간격으로 두 개를 던진다.
  */
@@ -66,7 +66,7 @@ export function attackStats(type, level) {
     return { period: 2, cast: 0.75, radius: 7 + 1.1 * k, blast: 44 + 6 * k, speed: 250, damage: 5, both };
   }
   if (type === 'bone') {
-    return { period: 0.5, wait: 0.5, range: 120, speed: 290 + 16 * k, radius: 11, damage: 5, count: both ? 2 : 1, both: false };
+    return { period: 0.5, wait: 0.5, speed: 290 + 16 * k, radius: 11, damage: 5, count: both ? 2 : 1, both: false };
   }
   return { period: 1, radius: 20 + 4.5 * k, damage: 4, both };
 }
