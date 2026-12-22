@@ -21,7 +21,7 @@ import { clamp, lerp } from './util.js';
  *
  *  - 적 수 = 14 + 라운드 × 0.5 (반올림). 적은 1라운드부터 좌우 양쪽에서 나온다.
  *  - 보스 체력 = 12 + 2 × (라운드 − 1), 10·20·30·40·50라운드는 1.25배
- *  - 한 번에 주는 피해: 타격 4, 불 5, 뼈다귀 3 (일반 적은 무엇이든 한 방)
+ *  - 한 번에 주는 피해: 타격 4, 불 5, 뼈다귀 5 (일반 적은 무엇이든 한 방)
  *  - 일반 적 종류: 비둘기(1~), 참새(3~), 까치(6~), 길고양이(9~), 너구리(14~)
  *  - 보스가 던지는 개수, 부르는 졸개 수, 떨어뜨리는 개수도 라운드에 따라 늘고 예고 시간은 1.00 → 0.82배로 줄어든다.
  */
@@ -66,7 +66,7 @@ export function attackStats(type, level) {
     return { period: 2, cast: 0.75, radius: 7 + 1.1 * k, blast: 44 + 6 * k, speed: 250, damage: 5, both };
   }
   if (type === 'bone') {
-    return { period: 0.5, wait: 0.5, range: 120, speed: 290 + 16 * k, radius: 7, damage: 3, count: both ? 2 : 1, both: false };
+    return { period: 0.5, wait: 0.5, range: 120, speed: 290 + 16 * k, radius: 11, damage: 5, count: both ? 2 : 1, both: false };
   }
   return { period: 1, radius: 20 + 4.5 * k, damage: 4, both };
 }
