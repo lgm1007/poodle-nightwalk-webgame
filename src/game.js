@@ -60,6 +60,7 @@ export function createGame(seed) {
     zoneEdge: null, // 구역이 바뀐 자리. 새 구역의 풍경이 오른쪽에서 들어온다
     player: newPlayer(200),
     attack: { type: 'slash', level: 1, timer: 0 },
+    bones: [], // 던졌거나 손에 든 뼈다귀
     checkpoint: { type: 'slash', level: 1 },
     enemies: [],
     boss: null,
@@ -120,6 +121,8 @@ function setAttack(g, type, level) {
   g.attack.type = type;
   g.attack.level = clamp(Math.round(level) || 1, 1, MAX_LEVEL);
   g.attack.timer = attackStats(type, g.attack.level).period * 0.5;
+  g.attack.lastThrow = -9;
+  g.bones = [];
   g.player.cast = 0;
 }
 
@@ -127,6 +130,7 @@ function clearField(g) {
   g.enemies = [];
   g.boss = null;
   g.shots = [];
+  g.bones = [];
   g.slashes = [];
   g.bullets = [];
   g.hazards = [];
@@ -295,13 +299,18 @@ function updateAttack(g, dt) {
   const st = attackStats(a.type, a.level);
   a.timer += dt;
   p.cast = a.type === 'fire' ? clamp((a.timer - (st.period - st.cast)) / st.cast, 0, 1) : 0;
+  if (a.type === 'bone') {
+    updateBones(g, dt, st);
+    return;
+  }
+  if (g.bones.length) g.bones = [];
   if (a.timer < st.period) return;
   a.timer -= st.period;
   const dirs = st.both ? [p.dir, -p.dir] : [p.dir];
   for (const dir of dirs) {
     if (a.type === 'slash') {
       g.slashes.push({ dir, r: st.radius, damage: st.damage, t: 0, hit: new Set() });
-    } else if (a.type === 'fire') {
+    } else {
       g.shots.push({
         type: 'fire',
         x: p.x + dir * 14,
@@ -312,24 +321,13 @@ function updateAttack(g, dt) {
         damage: st.damage,
         t: 0,
       });
-    } else {
-      g.shots.push({
-        type: 'star',
-        x: p.x + dir * 12,
-        y: 25,
-        vx: dir * st.speed,
-        r: st.radius,
-        life: st.range / st.speed,
-        damage: st.damage,
-        t: 0,
-      });
     }
   }
   if (a.type === 'slash') setPose(p, 'slash', 0.28);
-  else if (a.type === 'fire') {
+  else {
     setPose(p, 'release', 0.3);
     p.cast = 0;
-  } else setPose(p, 'star', 0.2);
+  }
 }
 
 const centerY = (e) => e.y + e.r;
@@ -423,18 +421,77 @@ function updateSlashes(g, dt) {
   g.slashes = g.slashes.filter((s) => s.t < 0.26);
 }
 
+/*
+ * 뼈다귀: 부메랑처럼 던진다. 적이나 보스에게 맞으면 튕겨서, 맞지 않으면 끝까지 날아간 뒤 푸들에게 돌아온다.
+ * 푸들이 받으면 wait 초 뒤에 바라보는 쪽으로 다시 던진다. 10단계에서는 두 개를 0.5초 간격으로 던진다.
+ * 돌아오는 길에 닿은 일반 적도 무찌른다. 보스는 한 번 던질 때 한 번만 맞는다.
+ */
+function updateBones(g, dt, st) {
+  const p = g.player;
+  const a = g.attack;
+  while (g.bones.length < st.count) g.bones.push({ state: 'held', wait: st.wait, x: p.x, y: 25, dir: p.dir, dist: 0, t: 0 });
+  for (const b of g.bones) {
+    b.t += dt;
+    if (b.state === 'held') {
+      b.wait -= dt;
+      b.x = p.x;
+      if (b.wait <= 0 && g.time - (a.lastThrow ?? -9) >= 0.5) {
+        b.state = 'out';
+        b.dir = p.dir;
+        b.x = p.x + b.dir * 12;
+        b.dist = 0;
+        b.bossHit = false;
+        a.lastThrow = g.time;
+        setPose(p, 'throw', 0.2);
+      }
+    } else if (b.state === 'out') {
+      const d = st.speed * dt;
+      b.x += b.dir * d;
+      b.dist += d;
+      let hit = false;
+      for (const e of g.enemies) {
+        if (e.dead) continue;
+        if (Math.abs(e.x - b.x) < st.radius + e.r && Math.abs(centerY(e) - b.y) < st.radius + e.r + 12) {
+          knockOut(g, e, b.dir);
+          hit = true;
+          break;
+        }
+      }
+      const boss = g.boss;
+      if (!hit && !b.bossHit && boss && boss.state !== 'dying') {
+        if (Math.abs(boss.x - b.x) < st.radius + boss.r * 0.85 && Math.abs(centerY(boss) - b.y) < st.radius + boss.r + 8) {
+          hitBoss(g, st.damage, b.x, b.y);
+          b.bossHit = true;
+          hit = true;
+        }
+      }
+      if (hit) twinkles(g, b.x, b.y, 4, '#fff6e0', 70);
+      if (hit || b.dist >= st.range || b.x < 6 || b.x > g.w - 6) b.state = 'back';
+    } else {
+      const dx = p.x - b.x;
+      const d = st.speed * 1.15 * dt;
+      for (const e of g.enemies) {
+        if (e.dead) continue;
+        if (Math.abs(e.x - b.x) < st.radius + e.r && Math.abs(centerY(e) - b.y) < st.radius + e.r + 12) {
+          knockOut(g, e, Math.sign(dx) || 1);
+          twinkles(g, b.x, b.y, 3, '#fff6e0', 60);
+        }
+      }
+      if (Math.abs(dx) <= d + 10) {
+        b.state = 'held';
+        b.wait = st.wait;
+        b.x = p.x;
+      } else {
+        b.x += Math.sign(dx) * d;
+      }
+    }
+  }
+}
+
 function updateShots(g, dt) {
   for (const s of g.shots) {
     s.t += dt;
     s.x += s.vx * dt;
-    if (s.type === 'star') {
-      s.life -= dt;
-      if (s.life <= 0) {
-        s.dead = true;
-        twinkles(g, s.x, s.y, 2, '#ffe98a', 30);
-        continue;
-      }
-    }
     if (s.x < -50 || s.x > g.w + 50) {
       s.dead = true;
       continue;
@@ -454,13 +511,7 @@ function updateShots(g, dt) {
     }
     if (!target && !onBoss) continue;
     s.dead = true;
-    if (s.type === 'fire') {
-      explode(g, s.x, s.y, s.blast, s.damage);
-    } else {
-      twinkles(g, s.x, s.y, 4, '#ffe98a', 70);
-      if (target) knockOut(g, target, Math.sign(s.vx));
-      else hitBoss(g, s.damage, s.x, s.y);
-    }
+    explode(g, s.x, s.y, s.blast, s.damage);
   }
   g.shots = g.shots.filter((s) => !s.dead);
   g.enemies = g.enemies.filter((e) => !e.dead);

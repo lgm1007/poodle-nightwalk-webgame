@@ -58,8 +58,9 @@ export function drawIcon(ctx, type, x, y, s) {
     ctx.fillStyle = '#ffe07a';
     ctx.fill();
   } else {
-    starPath(ctx, s * 0.52);
-    ctx.fillStyle = '#ffe46b';
+    ctx.rotate(-0.6);
+    bonePath(ctx, s * 0.6, s * 0.22);
+    ctx.fillStyle = '#fff6e0';
     ctx.fill();
   }
   ctx.restore();
@@ -68,7 +69,7 @@ export function drawIcon(ctx, type, x, y, s) {
 const BOX = {
   slash: { body: '#3b4288', edge: '#b1baff', dark: '#252a5c' },
   fire: { body: '#7a2e27', edge: '#ffa474', dark: '#4d1b18' },
-  star: { body: '#1f5a66', edge: '#86e8da', dark: '#123a44' },
+  bone: { body: '#1f5a66', edge: '#86e8da', dark: '#123a44' },
 };
 
 // 네모난 상자. wings 가 true 면 작은 날개가 달려 떠 있는 모습으로 그린다.
@@ -193,27 +194,40 @@ export function drawFireball(ctx, x, y, dir, r, t) {
   ctx.restore();
 }
 
-export function drawStarShot(ctx, x, y, dir, r, t) {
+// 뼈다귀 윤곽. 가운데가 원점이고 가로로 길다.
+function bonePath(ctx, len, thick) {
+  const h = len / 2;
+  const r = thick * 0.85;
+  ctx.beginPath();
+  ctx.rect(-h, -thick / 2, len, thick);
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      ctx.moveTo(sx * h + r, sy * r * 0.75);
+      ctx.arc(sx * h, sy * r * 0.75, r, 0, TAU);
+    }
+  }
+}
+
+// 뼈다귀. rot 만큼 돌려 그린다. trail 이 0 이 아니면 그쪽으로 잔상을 남긴다.
+export function drawBone(ctx, x, y, rot, len = 15, trail = 0) {
   ctx.save();
   ctx.translate(x, y);
-  for (let i = 1; i <= 3; i += 1) {
-    ctx.fillStyle = `rgba(255,236,140,${0.36 - i * 0.09})`;
-    ctx.beginPath();
-    ctx.arc(-dir * i * r * 1.1, 0, r * (0.8 - i * 0.16), 0, TAU);
-    ctx.fill();
+  if (trail) {
+    for (let i = 1; i <= 3; i += 1) {
+      ctx.fillStyle = `rgba(255,246,224,${0.3 - i * 0.08})`;
+      ctx.beginPath();
+      ctx.arc(-trail * i * len * 0.42, 0, len * (0.42 - i * 0.07), 0, TAU);
+      ctx.fill();
+    }
   }
-  ctx.fillStyle = 'rgba(255,236,140,0.25)';
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 1.5, 0, TAU);
-  ctx.fill();
-  ctx.rotate(t * 14 * dir);
-  starPath(ctx, r);
-  ctx.fillStyle = '#ffe46b';
-  ctx.fill();
-  ctx.strokeStyle = '#fffbe0';
-  ctx.lineWidth = 0.8;
+  ctx.rotate(rot);
+  bonePath(ctx, len * 0.62, len * 0.24);
+  ctx.strokeStyle = '#3a2c36';
+  ctx.lineWidth = 1.8;
   ctx.lineJoin = 'round';
   ctx.stroke();
+  ctx.fillStyle = '#fff6e0';
+  ctx.fill();
   ctx.restore();
 }
 

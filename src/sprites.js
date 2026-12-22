@@ -1,5 +1,5 @@
 import { TAU, clamp, easeOut, lerp } from './util.js';
-import { drawFlameOrb, starPath } from './fx.js';
+import { drawBone, drawFlameOrb, starPath } from './fx.js';
 
 /*
  * 푸들, 일반 적, 보스 그림. 모두 발밑 가운데를 원점으로 하고 오른쪽을 바라보게 그린다.
@@ -161,8 +161,8 @@ function poodleEye(ctx, x, y, kind) {
 }
 
 /*
- * o: { x, y, dir, time, walk, move, pose, poseT, cast, attack, hurt, scale }
- * pose: walk | slash | star | release | down | cheer
+ * o: { x, y, dir, time, walk, move, pose, poseT, cast, holding(뼈다귀를 들었는지), hurt, scale }
+ * pose: walk | slash | throw | release | down | cheer
  */
 export function drawPoodle(ctx, o) {
   const t = o.time;
@@ -175,15 +175,15 @@ export function drawPoodle(ctx, o) {
   let eye = Math.sin(t * 0.9) > 0.985 ? 'happy' : 'open';
   let hop = 0;
   let mouthOpen = false;
-  const wand = o.attack === 'star';
+  const holding = o.holding;
 
-  if (wand) armF = 1.05 + sw * 0.1;
+  if (holding) armF = 1.05 + sw * 0.1;
   if (o.pose === 'slash') {
     const e = easeOut(k);
     armF = lerp(3.0, 0.3, e);
     armB = -0.9;
     lean += 0.26 * Math.sin(e * Math.PI);
-  } else if (o.pose === 'star') {
+  } else if (o.pose === 'throw') {
     armF = lerp(2.5, 1.2, easeOut(k));
     lean += 0.06;
   } else if (o.pose === 'release') {
@@ -356,29 +356,7 @@ export function drawPoodle(ctx, o) {
 
   // 앞팔과 손에 든 것
   const [hx, hy] = poodleArm(ctx, 2.6, -14, armF, false);
-  if (wand) {
-    const wx = hx + Math.sin(armF - 0.5) * 9;
-    const wy = hy + Math.cos(armF - 0.5) * 9;
-    ctx.beginPath();
-    ctx.moveTo(hx, hy);
-    ctx.lineTo(wx, wy);
-    ctx.strokeStyle = PLINE;
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-    ctx.strokeStyle = '#e8d2a8';
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
-    ctx.save();
-    ctx.translate(wx, wy);
-    ctx.rotate(t * 2);
-    starPath(ctx, 3.8);
-    ctx.fillStyle = '#ffe46b';
-    ctx.fill();
-    ctx.strokeStyle = PLINE;
-    ctx.lineWidth = 0.7;
-    ctx.stroke();
-    ctx.restore();
-  }
+  if (holding) drawBone(ctx, hx + 2.4, hy - 2.6, -0.9, 13);
   if (o.cast > 0 && o.pose !== 'release') drawFlameOrb(ctx, hx + 4.5, hy - 1, 2 + o.cast * 6.5, t);
   ctx.restore();
   ctx.restore();

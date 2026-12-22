@@ -10,8 +10,8 @@ import {
   drawLandMark,
   drawLaneMark,
   drawParticle,
+  drawBone,
   drawSlash,
-  drawStarShot,
 } from './fx.js';
 
 const FONT = 'system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
@@ -138,7 +138,7 @@ function drawWorld(ctx, g, calm) {
     pose: p.pose,
     poseT: p.poseT,
     cast: p.cast,
-    attack: g.attack.type,
+    holding: g.bones.some((b) => b.state === 'held'),
     hurt: p.hurt,
     scale: 0.86,
   });
@@ -150,8 +150,12 @@ function drawWorld(ctx, g, calm) {
   }
   for (const s of g.shots) {
     const dir = s.vx >= 0 ? 1 : -1;
-    if (s.type === 'fire') drawFireball(ctx, s.x, F - s.y, dir, s.r, s.t);
-    else drawStarShot(ctx, s.x, F - s.y, dir, s.r, s.t);
+    drawFireball(ctx, s.x, F - s.y, dir, s.r, s.t);
+  }
+  for (const b of g.bones) {
+    if (b.state === 'held') continue;
+    const dir = b.state === 'out' ? b.dir : Math.sign(p.x - b.x) || 1;
+    drawBone(ctx, b.x, F - b.y, b.t * 20 * dir, 15, dir);
   }
 
   // 적이 던진 것과 떨어뜨리는 것
