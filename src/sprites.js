@@ -1,5 +1,5 @@
 import { TAU, clamp, easeOut, lerp } from './util.js';
-import { drawBone, drawFlameOrb, starPath } from './fx.js';
+import { drawBone, drawKibbleOrb, starPath } from './fx.js';
 
 /*
  * 푸들, 일반 적, 보스 그림. 모두 발밑 가운데를 원점으로 하고 오른쪽을 바라보게 그린다.
@@ -161,7 +161,7 @@ function poodleEye(ctx, x, y, kind) {
 }
 
 /*
- * o: { x, y, dir, time, walk, move, pose, poseT, cast, holding(뼈다귀를 들었는지), hurt, scale }
+ * o: { x, y, dir, time, walk, move, pose, poseT, cast(사료를 모은 정도), holding(뼈다귀를 들었는지), hurt, scale }
  * pose: walk | slash | throw | release | down | cheer
  */
 export function drawPoodle(ctx, o) {
@@ -357,7 +357,7 @@ export function drawPoodle(ctx, o) {
   // 앞팔과 손에 든 것
   const [hx, hy] = poodleArm(ctx, 2.6, -14, armF, false);
   if (holding) drawBone(ctx, hx + 2.4, hy - 2.6, -0.9, 13);
-  if (o.cast > 0 && o.pose !== 'release') drawFlameOrb(ctx, hx + 4.5, hy - 1, 2 + o.cast * 6.5, t);
+  if (o.cast > 0 && o.pose !== 'release') drawKibbleOrb(ctx, hx + 4.5, hy - 1, o.cast, t);
   ctx.restore();
   ctx.restore();
 }

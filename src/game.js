@@ -37,7 +37,7 @@ function newPlayer(x) {
     pose: 'walk',
     poseT: 0,
     poseDur: 1,
-    cast: 0, // 불 시전 진행도 0~1
+    cast: 0, // 사료를 모은 정도 0~1
   };
 }
 
@@ -296,7 +296,7 @@ function updateAttack(g, dt) {
   const a = g.attack;
   const st = attackStats(a.type, a.level);
   a.timer += dt;
-  p.cast = a.type === 'fire' ? clamp((a.timer - (st.period - st.cast)) / st.cast, 0, 1) : 0;
+  p.cast = a.type === 'kibble' ? clamp((a.timer - (st.period - st.cast)) / st.cast, 0, 1) : 0;
   if (a.type === 'bone') {
     updateBones(g, dt, st);
     return;
@@ -310,7 +310,7 @@ function updateAttack(g, dt) {
       g.slashes.push({ dir, r: st.radius, damage: st.damage, t: 0, hit: new Set() });
     } else {
       g.shots.push({
-        type: 'fire',
+        type: 'kibble',
         x: p.x + dir * 14,
         y: 24,
         vx: dir * st.speed,
@@ -381,7 +381,12 @@ function dropBox(g, x, y, type, life = DROP.life) {
 
 function explode(g, x, y, blast, damage) {
   addFx(g, { k: 'blast', x, y, r: blast, life: 0.4 });
-  dots(g, x, y, 12, '#ffb45a', blast * 2.2, 2.6, 0.5);
+  // 터진 자리에서 사료 알이 흩어진다.
+  for (let i = 0; i < 12; i += 1) {
+    const a = g.rng() * TAU;
+    const s = blast * (1.2 + g.rng() * 1.6);
+    addFx(g, { k: 'pellet', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s + 40, g: 260, life: 0.45 + g.rng() * 0.25, size: 1.6 + g.rng() * 1.2 });
+  }
   g.shake = Math.max(g.shake, 0.35);
   for (const e of g.enemies) {
     if (e.dead) continue;
@@ -540,7 +545,7 @@ function updateBoxes(g, dt) {
       p.cast = 0;
       ring(g, b.x, 22, 6, 34, '#fff1b0', 0.4, 2.4);
       twinkles(g, b.x, 22, 8, '#fff1b0', 90);
-      const both = a.level >= MAX_LEVEL ? ' · 양쪽' : '';
+      const both = a.level < MAX_LEVEL ? '' : a.type === 'bone' ? ' 더블' : ' · 양쪽';
       floatText(g, p.x, 58, `${ATTACK_NAMES[a.type]} ${a.level}단계${both}`);
       g.events.push({ type: 'attack', value: a.level, attack: a.type });
     } else if (b.t > b.life) {
@@ -1114,7 +1119,7 @@ function bossDown(g) {
 function updateFx(g, dt) {
   for (const f of g.fx) {
     f.t += dt;
-    if (f.k === 'dot' || f.k === 'twinkle') {
+    if (f.k === 'dot' || f.k === 'twinkle' || f.k === 'pellet') {
       f.x += f.vx * dt;
       f.y += f.vy * dt;
       f.vy -= f.g * dt;
@@ -1196,11 +1201,6 @@ function step(g, dt, input) {
     g.overT += dt;
   } else if (g.mode === 'clear') {
     g.overT += dt;
-    if (g.rng() < dt * 5) {
-      const x = g.rng() * g.w;
-      const y = 60 + g.rng() * 120;
-      twinkles(g, x, y, 7, ['#ffe98a', '#ffb0c8', '#a8e6ff'][Math.floor(g.rng() * 3)], 90);
-    }
   }
 
   updateFx(g, dt);

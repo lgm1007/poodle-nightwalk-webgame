@@ -23,7 +23,7 @@ const HINT = panelHint.textContent;
 
 /* ---------- 시작 값 ---------- */
 
-// 확인용 주소 옵션: ?round=25 로 시작 라운드를, ?attack=fire&level=10 으로 시작 공격을 정한다.
+// 확인용 주소 옵션: ?round=25 로 시작 라운드를, ?attack=kibble&level=10 으로 시작 공격을 정한다.
 const params = new URLSearchParams(window.location.search);
 
 function toRound(raw) {
@@ -85,8 +85,8 @@ function showPanel() {
     panelLead.textContent = '누르면 1라운드부터 다시';
     panelHint.textContent = '';
   } else {
-    panelTitle.textContent = '산책 끝';
-    panelLead.textContent = `${MAX_ROUND}라운드를 모두 지났습니다`;
+    panelTitle.textContent = '산책 완료';
+    panelLead.textContent = `${MAX_ROUND}라운드를 모두 지나 집에 돌아왔습니다`;
     panelHint.textContent = '누르면 처음부터 다시 시작합니다';
   }
 }
@@ -259,7 +259,7 @@ function handleEvents() {
       releaseAll();
       showPanel();
     } else if (ev.type === 'clear') {
-      say(`${MAX_ROUND}라운드를 모두 지났습니다`);
+      say(`산책 완료. ${MAX_ROUND}라운드를 모두 지나 집에 돌아왔습니다`);
       releaseAll();
       showPanel();
     }

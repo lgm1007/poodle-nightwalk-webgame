@@ -28,15 +28,51 @@ export function starPath(ctx, R, inner = 0.46) {
   ctx.closePath();
 }
 
-function flamePath(ctx, s) {
+// 동그란 사료 한 알
+function pellet(ctx, x, y, r) {
   ctx.beginPath();
-  ctx.moveTo(0, -0.58 * s);
-  ctx.bezierCurveTo(0.12 * s, -0.26 * s, 0.5 * s, -0.1 * s, 0.44 * s, 0.2 * s);
-  ctx.bezierCurveTo(0.4 * s, 0.46 * s, 0.2 * s, 0.56 * s, 0, 0.56 * s);
-  ctx.bezierCurveTo(-0.24 * s, 0.56 * s, -0.46 * s, 0.42 * s, -0.44 * s, 0.14 * s);
-  ctx.bezierCurveTo(-0.42 * s, -0.04 * s, -0.26 * s, -0.1 * s, -0.24 * s, -0.3 * s);
-  ctx.bezierCurveTo(-0.14 * s, -0.2 * s, -0.04 * s, -0.3 * s, 0, -0.58 * s);
-  ctx.closePath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fillStyle = '#6e3c1c';
+  ctx.fill();
+  ctx.strokeStyle = '#2a160c';
+  ctx.lineWidth = Math.max(0.5, r * 0.22);
+  ctx.stroke();
+  ctx.fillStyle = '#b9783e';
+  ctx.beginPath();
+  ctx.arc(x - r * 0.28, y - r * 0.3, r * 0.42, 0, TAU);
+  ctx.fill();
+}
+
+// 사료 알의 자리(반지름 1 인 원 안). 뭉치와 그릇의 사료에 같이 쓴다.
+const CLUMP = [
+  [0, 0, 0.5],
+  [-0.52, -0.2, 0.42],
+  [0.5, -0.28, 0.44],
+  [-0.3, 0.5, 0.42],
+  [0.36, 0.46, 0.4],
+  [0.02, -0.62, 0.38],
+  [-0.68, 0.3, 0.3],
+  [0.74, 0.14, 0.3],
+];
+
+// 사료 뭉치. n 알까지만 그려서 모이는 모습을 나타낸다.
+function clump(ctx, x, y, r, rot = 0, n = CLUMP.length) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  for (let i = Math.min(n, CLUMP.length) - 1; i >= 0; i -= 1) {
+    const [px, py, pr] = CLUMP[i];
+    pellet(ctx, px * r, py * r, pr * r);
+  }
+  ctx.restore();
+}
+
+// 그릇에 담긴 사료(클리어 화면)
+export function drawKibblePile(ctx, x, y, w) {
+  for (let i = 0; i < 6; i += 1) {
+    const k = i / 5 - 0.5;
+    pellet(ctx, x + k * w * 1.5, y - 2 - (0.25 - k * k) * w * 0.9 - (i % 2) * 1.5, w * 0.24);
+  }
 }
 
 // 상자와 화면 표시에 쓰는 공격 그림. s 는 그림의 크기.
@@ -49,14 +85,10 @@ export function drawIcon(ctx, type, x, y, s) {
     crescentPath(ctx, s * 0.5, 1.25, 0.75);
     ctx.fillStyle = '#fff3b0';
     ctx.fill();
-  } else if (type === 'fire') {
-    flamePath(ctx, s * 0.95);
-    ctx.fillStyle = '#ff8a3d';
-    ctx.fill();
-    ctx.translate(0, s * 0.16);
-    flamePath(ctx, s * 0.5);
-    ctx.fillStyle = '#ffe07a';
-    ctx.fill();
+  } else if (type === 'kibble') {
+    pellet(ctx, -s * 0.22, s * 0.16, s * 0.24);
+    pellet(ctx, s * 0.24, s * 0.16, s * 0.24);
+    pellet(ctx, 0, -s * 0.2, s * 0.26);
   } else {
     ctx.rotate(-0.6);
     bonePath(ctx, s * 0.6, s * 0.22);
@@ -68,7 +100,7 @@ export function drawIcon(ctx, type, x, y, s) {
 
 const BOX = {
   slash: { body: '#3b4288', edge: '#b1baff', dark: '#252a5c' },
-  fire: { body: '#7a2e27', edge: '#ffa474', dark: '#4d1b18' },
+  kibble: { body: '#7a4a1e', edge: '#ffc078', dark: '#4a2c12' },
   bone: { body: '#1f5a66', edge: '#86e8da', dark: '#123a44' },
 };
 
@@ -109,25 +141,23 @@ export function drawBox(ctx, type, x, y, size, t = 0, wings = false) {
   ctx.restore();
 }
 
-// 불을 시전할 때 손 위에 맺히는 불덩이
-export function drawFlameOrb(ctx, x, y, r, t) {
-  const flick = 1 + Math.sin(t * 40) * 0.08;
-  ctx.fillStyle = 'rgba(255,120,40,0.28)';
+// 사료를 모을 때 손 위에 쌓이는 뭉치. k 는 모은 정도 0~1.
+export function drawKibbleOrb(ctx, x, y, k, t) {
+  const r = 2.5 + k * 6;
+  ctx.fillStyle = `rgba(255,232,190,${0.26 + k * 0.16})`;
   ctx.beginPath();
-  ctx.arc(x, y, r * 1.7 * flick, 0, TAU);
+  ctx.arc(x, y, r * 1.6, 0, TAU);
   ctx.fill();
-  ctx.fillStyle = '#ff7a2e';
-  ctx.beginPath();
-  ctx.arc(x, y, r * flick, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = '#ffd25a';
-  ctx.beginPath();
-  ctx.arc(x, y + r * 0.1, r * 0.62, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = '#fff6d0';
-  ctx.beginPath();
-  ctx.arc(x, y + r * 0.15, r * 0.3, 0, TAU);
-  ctx.fill();
+  // 모이는 중인 알들이 바깥에서 날아든다.
+  for (let i = 0; i < 4; i += 1) {
+    const u = (t * 2.2 + i / 4) % 1;
+    const a = i * 1.7 + t;
+    const d = r * (2.6 - u * 2);
+    ctx.globalAlpha *= 1 - u * 0.3;
+    pellet(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8, 1.5);
+    ctx.globalAlpha /= 1 - u * 0.3;
+  }
+  clump(ctx, x, y, r, t * 1.5, 2 + Math.floor(k * 6.99));
 }
 
 // 초승달 타격. cx, cy 는 초승달 원의 중심, r 은 반지름, k 는 진행도 0~1.
@@ -163,35 +193,19 @@ export function drawSlash(ctx, cx, cy, dir, r, k) {
   ctx.restore();
 }
 
-export function drawFireball(ctx, x, y, dir, r, t) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(dir, 1);
-  // 꼬리
-  for (let i = 3; i >= 1; i -= 1) {
-    const wob = Math.sin(t * 30 + i * 1.7) * r * 0.18;
-    ctx.fillStyle = `rgba(255,${110 + i * 20},40,${0.5 - i * 0.1})`;
-    ctx.beginPath();
-    ctx.arc(-i * r * 0.85, wob, r * (1 - i * 0.2), 0, TAU);
-    ctx.fill();
+// 던진 사료 뭉치. 돌면서 날아가고 뒤로 부스러기가 흩어진다.
+export function drawKibble(ctx, x, y, dir, r, t) {
+  for (let i = 1; i <= 3; i += 1) {
+    const wob = Math.sin(t * 26 + i * 1.9) * r * 0.35;
+    ctx.globalAlpha = 0.75 - i * 0.18;
+    pellet(ctx, x - dir * i * r * 0.95, y + wob, r * (0.34 - i * 0.05));
   }
-  ctx.fillStyle = 'rgba(255,120,40,0.3)';
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(255,232,190,0.34)';
   ctx.beginPath();
-  ctx.arc(0, 0, r * 1.6, 0, TAU);
+  ctx.arc(x, y, r * 1.7, 0, TAU);
   ctx.fill();
-  ctx.fillStyle = '#ff6a26';
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = '#ffc44a';
-  ctx.beginPath();
-  ctx.arc(r * 0.12, 0, r * 0.66, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = '#fff6d0';
-  ctx.beginPath();
-  ctx.arc(r * 0.22, 0, r * 0.32, 0, TAU);
-  ctx.fill();
-  ctx.restore();
+  clump(ctx, x, y, r * 1.15, t * 12 * dir);
 }
 
 // 뼈다귀 윤곽. 가운데가 원점이고 가로로 길다.
@@ -329,7 +343,10 @@ export function drawFalling(ctx, kind, x, y, r) {
 export function drawParticle(ctx, f, floor, calm) {
   const k = clamp(f.t / f.life, 0, 1);
   const y = floor - f.y;
-  if (f.k === 'dot') {
+  if (f.k === 'pellet') {
+    ctx.globalAlpha = 1 - k * k * k;
+    pellet(ctx, f.x, y, f.size);
+  } else if (f.k === 'dot') {
     ctx.globalAlpha = 1 - k * k;
     ctx.fillStyle = f.color;
     ctx.beginPath();
@@ -359,16 +376,16 @@ export function drawParticle(ctx, f, floor, calm) {
     const r = f.r * (0.45 + 0.55 * e);
     if (!calm) {
       const grad = ctx.createRadialGradient(f.x, y, 0, f.x, y, r);
-      grad.addColorStop(0, `rgba(255,250,220,${0.95 * (1 - k)})`);
-      grad.addColorStop(0.45, `rgba(255,170,70,${0.8 * (1 - k)})`);
-      grad.addColorStop(1, 'rgba(255,80,30,0)');
+      grad.addColorStop(0, `rgba(255,244,220,${0.7 * (1 - k)})`);
+      grad.addColorStop(0.5, `rgba(214,160,100,${0.45 * (1 - k)})`);
+      grad.addColorStop(1, 'rgba(150,96,50,0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(f.x, y, r, 0, TAU);
       ctx.fill();
     }
     ctx.globalAlpha = 1 - k;
-    ctx.strokeStyle = '#ffcf7a';
+    ctx.strokeStyle = '#f0c890';
     ctx.lineWidth = 2.4 * (1 - k * 0.5);
     ctx.beginPath();
     ctx.arc(f.x, y, f.r * e, 0, TAU);

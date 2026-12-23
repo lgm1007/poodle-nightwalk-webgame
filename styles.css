@@ -73,7 +73,8 @@ body {
   display: none;
 }
 
-.panel[data-mode='title'] {
+.panel[data-mode='title'],
+.panel[data-mode='clear'] {
   background: radial-gradient(120% 80% at 50% 34%, rgba(10, 8, 22, 0.5), rgba(10, 8, 22, 0) 70%);
 }
 

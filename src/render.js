@@ -1,12 +1,13 @@
 import { TAU, clamp, lerp } from './util.js';
 import { ATTACK_NAMES, MAX_LEVEL, PLAYER, slashHeight, slashOffset } from './config.js';
 import { drawBackground } from './background.js';
+import { drawEnding } from './ending.js';
 import { drawCreature, drawPoodle } from './sprites.js';
 import {
   drawBlob,
   drawBox,
   drawFalling,
-  drawFireball,
+  drawKibble,
   drawLandMark,
   drawLaneMark,
   drawParticle,
@@ -150,7 +151,7 @@ function drawWorld(ctx, g, calm) {
   }
   for (const s of g.shots) {
     const dir = s.vx >= 0 ? 1 : -1;
-    drawFireball(ctx, s.x, F - s.y, dir, s.r, s.t);
+    drawKibble(ctx, s.x, F - s.y, dir, s.r, s.t);
   }
   for (const b of g.bones) {
     if (b.state === 'held') continue;
@@ -229,7 +230,8 @@ function drawHud(ctx, g, W, H) {
   }
 
   drawBox(ctx, a.type, W - pad - 11, pad + 11, 22);
-  label(ctx, `${ATTACK_NAMES[a.type]} ${a.level}단계`, W - pad - 28, pad, 11, 'right');
+  const double = a.type === 'bone' && a.level >= MAX_LEVEL ? ' 더블' : '';
+  label(ctx, `${ATTACK_NAMES[a.type]} ${a.level}단계${double}`, W - pad - 28, pad, 11, 'right');
   for (let i = 0; i < MAX_LEVEL; i += 1) {
     const x = W - pad - 28 - (MAX_LEVEL - i) * 5.5 + 1.5;
     ctx.fillStyle = i < a.level ? (a.level >= MAX_LEVEL ? '#ffd257' : '#f6f1ff') : 'rgba(10,8,20,0.5)';
@@ -262,6 +264,11 @@ function drawHud(ctx, g, W, H) {
 export function render(ctx, g, view, calm) {
   ctx.setTransform(view.k, 0, 0, view.k, 0, 0);
   ctx.globalAlpha = 1;
+  if (g.mode === 'clear') {
+    // 클리어 화면은 집 안이다. 화면 표시도 그리지 않는다.
+    drawEnding(ctx, g, calm);
+    return;
+  }
   drawBackground(ctx, g, calm);
 
   ctx.save();

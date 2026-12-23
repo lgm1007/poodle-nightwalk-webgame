@@ -21,7 +21,7 @@ import { clamp, lerp } from './util.js';
  *
  *  - 적 수 = 14 + 라운드 × 0.5 (반올림). 적은 1라운드부터 좌우 양쪽에서 나온다.
  *  - 보스 체력 = 12 + 2 × (라운드 − 1), 10·20·30·40·50라운드는 1.25배
- *  - 한 번에 주는 피해: 타격 4, 불 5, 뼈다귀 5 (일반 적은 무엇이든 한 방)
+ *  - 한 번에 주는 피해: 타격 4, 사료 5, 뼈다귀 5 (일반 적은 무엇이든 한 방)
  *  - 일반 적 종류: 비둘기(1~), 참새(3~), 까치(6~), 길고양이(9~), 너구리(14~)
  *  - 보스가 던지는 개수, 부르는 졸개 수, 떨어뜨리는 개수도 라운드에 따라 늘고 예고 시간은 1.00 → 0.82배로 줄어든다.
  */
@@ -48,21 +48,21 @@ export const SCROLL = { walk: 40, boss: 22 };
 // 상자: 적을 무찌를 때마다 chance 확률로 떨어지고, pity 마리째에는 반드시 떨어진다.
 export const DROP = { chance: 0.07, pity: 18, life: 5, max: 3 };
 
-export const ATTACK_TYPES = ['slash', 'fire', 'bone'];
-export const ATTACK_NAMES = { slash: '타격', fire: '불', bone: '뼈다귀' };
+export const ATTACK_TYPES = ['slash', 'kibble', 'bone'];
+export const ATTACK_NAMES = { slash: '타격', kibble: '사료', bone: '뼈다귀' };
 
 /*
  * 공격 수치. level 은 1~10.
  *  타격: 1초마다. 단계마다 초승달이 커진다(반지름 20 → 60.5칸).
- *  불:   2초마다. 끝의 0.75초 동안 시전한다. 단계마다 파이어볼과 폭발 범위가 커진다(폭발 44 → 98칸).
+ *  사료: 2초마다. 끝의 0.75초 동안 동그란 사료를 모은 뒤 뭉치를 던진다. 단계마다 뭉치와 터지는 범위가 커진다(44 → 98칸).
  *  뼈다귀: 부메랑처럼 던진다. 적에게 맞거나 화면 끝에 닿으면 푸들에게 돌아오고, 받은 뒤 0.5초 후에 다시 던진다.
  *          단계마다 날아가는 속도가 빨라진다(초당 290 → 434칸). 돌아오는 길에 닿은 적도 무찌른다.
- *  10단계가 되면 타격과 불은 양쪽으로 나가고, 뼈다귀는 0.5초 간격으로 두 개를 던진다.
+ *  10단계가 되면 타격과 사료는 양쪽으로 나가고, 뼈다귀는 0.5초 간격으로 두 개를 던진다.
  */
 export function attackStats(type, level) {
   const k = clamp(Math.round(level), 1, MAX_LEVEL) - 1;
   const both = k >= MAX_LEVEL - 1;
-  if (type === 'fire') {
+  if (type === 'kibble') {
     return { period: 2, cast: 0.75, radius: 7 + 1.1 * k, blast: 44 + 6 * k, speed: 250, damage: 5, both };
   }
   if (type === 'bone') {
