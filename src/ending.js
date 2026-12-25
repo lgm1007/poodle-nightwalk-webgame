@@ -2,7 +2,7 @@ import { TAU, clamp, hash } from './util.js';
 import { crescentPath, drawBone, drawKibblePile } from './fx.js';
 
 /*
- * 클리어 화면. 산책을 마친 푸들이 집 안 방석 위에서 배를 드러내고 잔다.
+ * 클리어 화면. 산책을 마친 푸들이 집 안 방석 위에 옆으로 누워 잔다.
  */
 
 const FUR = '#b7743c';
@@ -48,82 +48,100 @@ function curls(ctx, marks, color, lw = 0.8) {
   ctx.stroke();
 }
 
-// 굽은 다리. 어깨(엉덩이)에서 관절을 지나 발목까지 부드럽게 휜다.
-function bentLeg(ctx, x0, y0, kx, ky, x1, y1, w, fur) {
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+// 털로 덮인 다리. 점들을 따라 굵기가 줄어드는 털 뭉치를 촘촘히 이어 윤곽이 곱슬하게 울퉁불퉁하다.
+function limb(ctx, pts, r0, r1, fill, seed = 0) {
+  const blobs = [];
+  let total = 0;
+  for (let i = 1; i < pts.length; i += 1) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  let run = 0;
+  let n = 0;
+  for (let i = 1; i < pts.length; i += 1) {
+    const [ax, ay] = pts[i - 1];
+    const [bx, by] = pts[i];
+    const len = Math.hypot(bx - ax, by - ay);
+    const steps = Math.max(1, Math.round(len / 2.4));
+    for (let s = i === 1 ? 0 : 1; s <= steps; s += 1) {
+      const k = (run + (len * s) / steps) / total;
+      const wob = (hash(seed * 31 + n * 7 + 3) - 0.5) * 1.1;
+      const off = (hash(seed * 17 + n * 13 + 1) - 0.5) * 1.2;
+      const nx = -(by - ay) / len;
+      const ny = (bx - ax) / len;
+      blobs.push([ax + ((bx - ax) * s) / steps + nx * off, ay + ((by - ay) * s) / steps + ny * off, r0 + (r1 - r0) * k + wob]);
+      n += 1;
+    }
+    run += len;
+  }
+  ctx.fillStyle = '#5b3419';
   ctx.beginPath();
-  ctx.moveTo(x0, y0);
-  ctx.quadraticCurveTo(kx, ky, x1, y1);
-  ctx.strokeStyle = LINE;
-  ctx.lineWidth = w + 1.8;
-  ctx.stroke();
-  ctx.strokeStyle = fur;
-  ctx.lineWidth = w;
-  ctx.stroke();
-}
-
-// 발. rot 방향으로 발바닥이 보이고 분홍 발바닥 젤리가 있다.
-function foot(ctx, x, y, rot, fur, size = 1) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rot);
-  ctx.scale(size, size);
-  fluff(
-    ctx,
-    [
-      [-2.6, 1.6, 0.9],
-      [2.6, 1.6, 0.9],
-      [-3, -2.2, 0.8],
-      [0, -3.4, 0.8],
-      [3, -2.2, 0.8],
-    ],
-    3.6,
-    fur,
-  );
-  ctx.fillStyle = PAD;
-  ctx.beginPath();
-  ctx.ellipse(0, 1.6, 2.5, 2, 0, 0, TAU);
-  ctx.fill();
-  ctx.beginPath();
-  for (const [px, py] of [
-    [-2.9, -2.2],
-    [0, -3.5],
-    [2.9, -2.2],
-  ]) {
-    ctx.moveTo(px + 1.1, py);
-    ctx.arc(px, py, 1.1, 0, TAU);
+  for (const [x, y, r] of blobs) {
+    ctx.moveTo(x + r + 0.7, y);
+    ctx.arc(x, y, r + 0.7, 0, TAU);
   }
   ctx.fill();
-  ctx.restore();
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  for (const [x, y, r] of blobs) {
+    ctx.moveTo(x + r, y);
+    ctx.arc(x, y, r, 0, TAU);
+  }
+  ctx.fill();
+  // 털 결
+  const light = [];
+  const dark = [];
+  blobs.forEach(([x, y, r], i) => {
+    if (i % 3 === 1) light.push([x - r * 0.2, y - r * 0.35, r * 0.42, 3.2 + hash(seed + i) * 2]);
+    if (i % 3 === 2) dark.push([x + r * 0.15, y + r * 0.4, r * 0.4, 0.2 + hash(seed + i * 5) * 1.5]);
+  });
+  curls(ctx, light, FUR_LIGHT, 0.7);
+  curls(ctx, dark, 'rgba(90,50,22,0.55)', 0.7);
 }
 
-// 손목에 힘이 빠져 늘어진 앞발
-function limpPaw(ctx, x, y, rot, fur) {
+// 힘이 빠져 놓인 발. rot 방향이 발끝이다. sole이면 분홍 발바닥이 보인다.
+function paw(ctx, x, y, rot, fur, sole = false) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
   fluff(
     ctx,
     [
-      [0, 0, 1],
-      [0.6, 4.4, 0.86],
-      [-1.4, 7.4, 0.7],
-      [2.2, 7.6, 0.7],
+      [-1.5, 0, 1],
+      [2, -1.5, 0.82],
+      [2.6, 0.6, 0.82],
+      [1.6, 2, 0.78],
     ],
-    3.9,
+    3.5,
     fur,
   );
-  ctx.strokeStyle = 'rgba(61,35,20,0.5)';
-  ctx.lineWidth = 0.7;
-  ctx.beginPath();
-  ctx.moveTo(0.2, 7);
-  ctx.lineTo(0.4, 10);
-  ctx.stroke();
+  if (sole) {
+    ctx.fillStyle = PAD;
+    ctx.beginPath();
+    ctx.ellipse(-0.6, 0.3, 1.9, 2.2, 0, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    for (const [px, py] of [
+      [2.9, -2],
+      [3.9, 0.4],
+      [2.7, 2.6],
+    ]) {
+      ctx.moveTo(px + 0.95, py);
+      ctx.arc(px, py, 0.95, 0, TAU);
+    }
+    ctx.fill();
+  } else {
+    ctx.strokeStyle = 'rgba(61,35,20,0.55)';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(2.6, -0.9);
+    ctx.lineTo(5, -0.6);
+    ctx.moveTo(2.8, 1.2);
+    ctx.lineTo(5, 1.5);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
-// 배를 위로 하고 누워 자는 푸들. 원점은 누운 자리의 바닥 가운데, 머리가 오른쪽이고 얼굴은 보는 쪽으로 돌렸다.
+// 옆으로 누워 배를 내보이고 자는 푸들. 원점은 누운 자리의 바닥 가운데, 머리가 오른쪽이다.
+// 다리는 힘을 빼고 왼쪽으로 길게 뻗었고 머리는 뺨을 방석에 대고 얼굴을 이쪽으로 돌렸다.
 function drawSleepingPoodle(ctx, x, y, t, scale) {
   const b = Math.sin(t * 1.5); // 숨
   const up = b * 0.9;
@@ -137,156 +155,212 @@ function drawSleepingPoodle(ctx, x, y, t, scale) {
   // 방석에 눌린 그림자
   ctx.fillStyle = 'rgba(10,30,36,0.35)';
   ctx.beginPath();
-  ctx.ellipse(-2, -1, 52, 5, 0, 0, TAU);
+  ctx.ellipse(-6, 2, 58, 7, 0, 0, TAU);
   ctx.fill();
 
   // 꼬리
-  const wag = Math.sin(t * 2) * 1.2;
-  bentLeg(ctx, -34, -9, -41, -10, -45, -8 + wag * 0.4, 3.4, FUR_SHADE);
+  const wag = Math.sin(t * 2) * 1;
   fluff(
     ctx,
     [
-      [-48, -8 + wag, 1],
-      [-52, -10 + wag, 0.8],
-      [-50, -5 + wag, 0.8],
+      [-36, -20, 0.8],
+      [-41, -23 + wag * 0.5, 0.9],
+      [-45, -25 + wag, 1],
     ],
-    4.6,
-    FUR,
-  );
-
-  // 안쪽 다리(어두운 쪽)
-  bentLeg(ctx, -31, -24, -41, -33, -38, -43 - up * 0.4, 7.5, FUR_SHADE);
-  foot(ctx, -37, -47 - up * 0.4, -0.5, FUR_SHADE, 0.95);
-  bentLeg(ctx, 3, -26 - up * 0.5, -3, -38, 1, -42 - up, 6.5, FUR_SHADE);
-  limpPaw(ctx, 2, -44 - up, 2.5, FUR_SHADE);
-
-  // 머리 뒤로 늘어진 귀
-  fluff(
-    ctx,
-    [
-      [47, -31, 0.9],
-      [54, -26, 1],
-      [58, -18, 1.05],
-      [59, -9, 1],
-    ],
-    5.2,
+    4.2,
     FUR_SHADE,
   );
 
-  // 몸통: 등은 방석에 닿고 배가 위로 불룩하다.
+  // 등 쪽 윤곽을 따라 곱슬한 털이 삐져나온다.
   fluff(
     ctx,
     [
-      [-34, -9],
-      [-25, -5],
-      [-14, -4],
-      [-3, -4],
-      [8, -4.5],
-      [16, -7],
-      [21, -13],
-      [21, -20 - up * 0.3],
-      [16, -26 - up * 0.6],
-      [7, -29 - up],
-      [-4, -30.5 - up],
-      [-15, -29.5 - up],
-      [-25, -27 - up * 0.6],
-      [-33, -22],
-      [-37, -15],
+      [16, -27 - up * 0.8, 0.9],
+      [6, -31 - up, 1],
+      [-5, -32 - up, 0.9],
+      [-16, -31 - up, 1],
+      [-26, -28 - up * 0.7, 0.9],
     ],
-    5.4,
+    3.4,
+    FUR,
+  );
+  // 몸통: 옆으로 누워 등이 위쪽, 배가 보는 쪽이다. 숨을 쉴 때 옆구리가 오르내린다.
+  fluff(
+    ctx,
+    [
+      [-30, -3],
+      [-20, -1],
+      [-8, -0.5],
+      [4, -1],
+      [14, -3],
+      [22, -8],
+      [24, -15],
+      [20, -22 - up * 0.5],
+      [11, -26 - up],
+      [0, -27.5 - up],
+      [-12, -27 - up],
+      [-23, -24.5 - up * 0.6],
+      [-32, -19],
+      [-36, -12],
+      [-35, -6],
+    ],
+    5.2,
     FUR,
   );
   // 털이 얇은 배
   ctx.fillStyle = FUR_LIGHT;
   ctx.beginPath();
-  ctx.ellipse(-6, -23.5 - up, 18, 8.6, -0.02, 0, TAU);
+  ctx.ellipse(-11, -8.5, 17, 6.6, 0.03, 0, TAU);
   ctx.fill();
-  ctx.fillStyle = 'rgba(240,185,168,0.75)';
+  ctx.fillStyle = 'rgba(240,185,168,0.7)';
   ctx.beginPath();
-  ctx.ellipse(-7, -25.5 - up, 11, 4.6, -0.02, 0, TAU);
+  ctx.ellipse(-13, -7, 10, 3.6, 0.03, 0, TAU);
   ctx.fill();
   curls(
     ctx,
     [
-      [-28, -14, 2.6, 2.6],
-      [-18, -10, 2.4, 0.6],
-      [-6, -12, 2.6, 3.4],
-      [6, -10, 2.4, 1.2],
-      [14, -16, 2.4, 4.2],
-      [-26, -22, 2.2, 5],
-      [12, -24 - up * 0.6, 2.2, 3],
+      [-28, -16, 2.6, 2.6],
+      [-20, -21 - up * 0.5, 2.4, 3.6],
+      [-10, -19 - up * 0.5, 2.6, 4.4],
+      [1, -21 - up * 0.6, 2.4, 3.2],
+      [11, -19 - up * 0.5, 2.6, 4],
+      [18, -12, 2.4, 5],
+      [-4, -25 - up, 2.2, 3.4],
+      [-16, -27 - up, 2, 4.2],
+      [8, -27 - up, 2, 2.8],
+      [-31, -9, 2.2, 1.4],
     ],
     FUR_LIGHT,
   );
   curls(
     ctx,
     [
-      [-19, -22 - up, 2, 0.4],
-      [6, -21 - up, 2, 2.2],
+      [-24, -12, 2.2, 0.4],
+      [-14, -15, 2.2, 0.9],
+      [-3, -15, 2.4, 0.2],
+      [7, -13, 2.2, 1.2],
+      [15, -6, 2, 0.6],
+      [-27, -4, 1.8, 0.2],
+      [6, -3, 1.8, 0.6],
     ],
-    FUR,
+    'rgba(90,50,22,0.5)',
   );
 
-  // 앞쪽 뒷다리: 무릎을 굽혀 벌리고 발바닥이 보인다.
-  bentLeg(ctx, -24, -25 - up * 0.4, -32, -38, -22 + kick * 0.4, -43 - up * 0.5 + kick, 8.5, FUR);
+  // 바닥 쪽 뒷다리: 방석 위로 길게 뻗고 발바닥이 보인다.
+  limb(
+    ctx,
+    [
+      [-30, -5],
+      [-40, -1],
+      [-49, 2 + kick * 0.3],
+      [-56, 3.5 + kick],
+    ],
+    6,
+    3.5,
+    FUR_SHADE,
+    1,
+  );
+  paw(ctx, -59.5, 4 + kick, Math.PI - 0.15, FUR_SHADE, true);
+  // 위쪽 뒷다리: 엉덩이에서 느슨하게 뻗어 아래 다리 위에 걸친다.
+  limb(
+    ctx,
+    [
+      [-27, -15 - up * 0.3],
+      [-37, -11],
+      [-46, -7.5],
+      [-54, -6],
+    ],
+    7.2,
+    3.5,
+    FUR,
+    2,
+  );
+  paw(ctx, -57.5, -5.8, Math.PI + 0.12, FUR);
+
+  // 바닥 쪽 앞다리: 가슴 아래에서 앞으로 놓였다.
+  limb(
+    ctx,
+    [
+      [13, -4],
+      [6, 2],
+      [-2, 5.5],
+      [-9, 7],
+    ],
+    5.4,
+    3.4,
+    FUR_SHADE,
+    3,
+  );
+  paw(ctx, -12.5, 7.6, Math.PI - 0.2, FUR_SHADE);
+  // 위쪽 앞다리: 어깨에서 늘어져 배 위에 걸친다.
+  limb(
+    ctx,
+    [
+      [12, -15 - up * 0.4],
+      [4, -9],
+      [-5, -4.5],
+      [-12, -2.5],
+    ],
+    6.6,
+    3.4,
+    FUR,
+    4,
+  );
+  paw(ctx, -15.5, -1.8, Math.PI - 0.25, FUR);
+
+  // 머리 뒤로 넘어간 위쪽 귀
   fluff(
     ctx,
     [
-      [-24, -25 - up * 0.4, 1],
-      [-28, -30 - up * 0.4, 0.9],
+      [34, -27, 0.9],
+      [41, -30, 1],
+      [49, -29, 1.05],
+      [55, -24, 0.95],
     ],
-    6,
-    FUR,
+    4.8,
+    FUR_SHADE,
   );
-  foot(ctx, -19 + kick * 0.5, -46.5 - up * 0.5 + kick, 0.55, FUR, 1.1);
-  // 앞쪽 앞다리: 가슴 위에서 손목을 늘어뜨린다.
-  bentLeg(ctx, 11, -27 - up * 0.6, 9, -40, 15, -41 - up, 7, FUR);
-  limpPaw(ctx, 17, -42 - up, -0.9, FUR);
 
   // 목줄
   ctx.beginPath();
-  ctx.moveTo(24, -26);
-  ctx.quadraticCurveTo(20.5, -16, 24.5, -6);
+  ctx.moveTo(24, -25);
+  ctx.quadraticCurveTo(20, -15, 23.5, -4);
   ctx.strokeStyle = LINE;
   ctx.lineWidth = 3.4;
   ctx.stroke();
   ctx.strokeStyle = '#e8504f';
   ctx.lineWidth = 2;
   ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(21, -15 + up * 0.2, 1.8, 0, TAU);
-  ctx.fillStyle = '#ffd257';
-  ctx.fill();
-  ctx.strokeStyle = LINE;
-  ctx.lineWidth = 0.7;
-  ctx.stroke();
 
   // 방석에 펼쳐진 아래쪽 귀
   fluff(
     ctx,
     [
-      [36, -5, 0.9],
-      [44, -3.5, 1],
-      [52, -3.5, 1],
-      [58, -5, 0.85],
+      [40, -3, 0.9],
+      [47, -0.5, 1],
+      [54, 0.5, 1.05],
+      [60, -1, 0.85],
+      [57, -5, 0.8],
     ],
-    5,
+    4.8,
     FUR_SHADE,
   );
   curls(
     ctx,
     [
-      [44, -4, 2.2, 3.4],
-      [53, -4, 2, 0.4],
-      [56, -20, 2.2, 5],
+      [46, -1.5, 2.2, 3.4],
+      [54, -1, 2.2, 0.4],
+      [59, -3, 1.8, 4.4],
+      [42, -29, 2.2, 3.4],
+      [50, -27, 2.2, 4.6],
     ],
     FUR,
   );
 
-  // 머리: 턱을 가슴 쪽에 두고 얼굴을 이쪽으로 돌렸다.
+  // 머리: 뺨을 방석에 대고 얼굴을 이쪽으로 돌렸다.
   ctx.save();
-  ctx.translate(38, -19 + up * 0.15);
-  ctx.rotate(0.82 + b * 0.012);
+  ctx.translate(37, -13.5 + up * 0.12);
+  ctx.rotate(1.02 + b * 0.01);
   ctx.scale(1.32, 1.32);
   // 정수리의 풍성한 털
   fluff(
@@ -302,17 +376,36 @@ function drawSleepingPoodle(ctx, x, y, t, scale) {
     4.6,
     FUR,
   );
-  ctx.beginPath();
-  ctx.arc(0, 0, 11, 0, TAU);
-  ctx.fillStyle = LINE;
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(0, 0, 10.1, 0, TAU);
-  ctx.fillStyle = FUR;
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(0, -5.5, 8.6, 0, TAU);
-  ctx.fill();
+  // 볼까지 덮은 곱슬한 얼굴 털
+  fluff(
+    ctx,
+    [
+      [-8.5, -3, 0.8],
+      [-9.5, 2, 0.85],
+      [-7, 6.5, 0.8],
+      [0, 0, 2.6],
+      [7, 6.5, 0.8],
+      [9.5, 2, 0.85],
+      [8.5, -3, 0.8],
+      [0, -5.5, 2.2],
+    ],
+    3.9,
+    FUR,
+  );
+  fluff(
+    ctx,
+    [
+      [-7.5, -8, 0.95],
+      [-4.5, -12.6, 1],
+      [0.5, -14.4, 1.05],
+      [5.5, -12.2, 1],
+      [8, -7.6, 0.95],
+      [0, -8, 1],
+    ],
+    4.6,
+    FUR,
+    null,
+  );
   curls(
     ctx,
     [
@@ -321,11 +414,13 @@ function drawSleepingPoodle(ctx, x, y, t, scale) {
       [-7.5, -6.5, 2, 2.4],
       [7.5, -6, 2, 5.6],
       [0, -8, 1.8, 1],
+      [-9.5, 3, 1.7, 2],
+      [9.5, 3, 1.7, 5.4],
     ],
     FUR_LIGHT,
   );
   // 볼의 홍조
-  ctx.fillStyle = 'rgba(255,140,140,0.42)';
+  ctx.fillStyle = 'rgba(255,140,140,0.38)';
   ctx.beginPath();
   ctx.ellipse(-7, 2.4, 2.6, 1.9, 0, 0, TAU);
   ctx.ellipse(7, 2.4, 2.6, 1.9, 0, 0, TAU);
@@ -345,14 +440,16 @@ function drawSleepingPoodle(ctx, x, y, t, scale) {
   ctx.moveTo(7.2, -2.4);
   ctx.lineTo(8.4, -1.6);
   ctx.stroke();
-  // 편안히 풀린 눈썹
-  ctx.strokeStyle = FUR_SHADE;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.arc(-5, -4.4, 3.6, Math.PI * 1.25, Math.PI * 1.7);
-  ctx.moveTo(5 + 3.6 * Math.cos(Math.PI * 1.3), -4.4 + 3.6 * Math.sin(Math.PI * 1.3));
-  ctx.arc(5, -4.4, 3.6, Math.PI * 1.3, Math.PI * 1.75);
-  ctx.stroke();
+  // 눈 위로 내려온 털
+  curls(
+    ctx,
+    [
+      [-5, -5.4, 2.4, 3.5],
+      [5, -5.4, 2.4, 3.4],
+    ],
+    FUR_SHADE,
+    1,
+  );
   // 주둥이
   fluff(
     ctx,
@@ -365,24 +462,19 @@ function drawSleepingPoodle(ctx, x, y, t, scale) {
     3.9,
     FUR_LIGHT,
   );
-  // 벌어진 입과 혀
-  const open = 1.5 + b * 0.35;
+  // 살짝 벌어진 입과 혀끝
+  const open = 1.1 + b * 0.3;
   ctx.fillStyle = '#6e2434';
   ctx.beginPath();
-  ctx.ellipse(0, 7, 3, open, 0, 0, TAU);
+  ctx.ellipse(0, 6.8, 2.4, open, 0, 0, TAU);
   ctx.fill();
   ctx.strokeStyle = LINE;
   ctx.lineWidth = 0.6;
   ctx.stroke();
   ctx.fillStyle = '#f08aa0';
   ctx.beginPath();
-  ctx.ellipse(1.3, 8.2, 2, 2.3 + b * 0.2, 0.25, 0, TAU);
+  ctx.ellipse(0.9, 7.6, 1.6, 1.6 + b * 0.15, 0.25, 0, TAU);
   ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(1.2, 7.2);
-  ctx.lineTo(1.5, 9.4);
-  ctx.strokeStyle = 'rgba(150,60,80,0.6)';
   ctx.stroke();
   // 입꼬리
   ctx.strokeStyle = LINE;
@@ -529,25 +621,25 @@ export function drawEnding(ctx, g, calm) {
   const by = floor + 10;
   ctx.fillStyle = 'rgba(0,0,0,0.28)';
   ctx.beginPath();
-  ctx.ellipse(cx, by + 9, 84, 11, 0, 0, TAU);
+  ctx.ellipse(cx, by + 9, 100, 12, 0, 0, TAU);
   ctx.fill();
   ctx.fillStyle = '#2f6f78';
   ctx.strokeStyle = '#173a42';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.ellipse(cx, by, 80, 16, 0, 0, TAU);
+  ctx.ellipse(cx, by, 96, 17, 0, 0, TAU);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#4a98a0';
   ctx.beginPath();
-  ctx.ellipse(cx, by - 5, 68, 10.5, 0, 0, TAU);
+  ctx.ellipse(cx, by - 5, 84, 11.5, 0, 0, TAU);
   ctx.fill();
 
-  drawSleepingPoodle(ctx, cx - 10, by - 5, t, 1.35);
-  drawZ(ctx, cx + 70, by - 62, t, calm);
+  drawSleepingPoodle(ctx, cx + 4, by - 5, t, 1.35);
+  drawZ(ctx, cx + 84, by - 62, t, calm);
 
   // 밥그릇과 뼈다귀
-  const bx = cx - 122;
+  const bx = cx - 132;
   if (bx > 24) {
     drawKibblePile(ctx, bx, by + 1, 13);
     ctx.fillStyle = '#c94f4f';
@@ -562,7 +654,7 @@ export function drawEnding(ctx, g, calm) {
     ctx.fill();
     ctx.stroke();
   }
-  if (cx + 116 < w - 16) drawBone(ctx, cx + 116, by + 8, 0.35, 17);
+  if (cx + 128 < w - 16) drawBone(ctx, cx + 128, by + 8, 0.35, 17);
 
   // 들어올 때 서서히 밝아진다.
   const fade = calm ? 0 : 1 - clamp(g.overT / 0.9, 0, 1);
